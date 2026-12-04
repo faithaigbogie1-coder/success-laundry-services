@@ -1,0 +1,18 @@
+"use client";
+
+import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { orderStages, statusLabels } from "@/lib/orders";
+import type { OrderStatus } from "@/generated/prisma/client";
+
+type TrackingOrder={orderId:string;status:OrderStatus;createdAt:string;updatedAt:string;items:{serviceName:string}[];statusHistory:{status:OrderStatus;note:string|null;createdAt:string}[]};
+
+export function TrackForm(){
+  const params=useSearchParams();const [id,setId]=useState(params.get("order")??"");const [order,setOrder]=useState<TrackingOrder|null>(null);const [error,setError]=useState("");const [busy,setBusy]=useState(false);
+  async function submit(event:React.FormEvent<HTMLFormElement>){event.preventDefault();setBusy(true);setError("");setOrder(null);try{const response=await fetch(`/api/bookings/${encodeURIComponent(id.trim())}`);const data=await response.json();if(!response.ok)throw new Error(data.error??"Tracking unavailable.");setOrder(data.order);}catch(caught){setError(caught instanceof Error?caught.message:"Please try again.");}finally{setBusy(false);}}
+  return <div className="content-grid"><div><form className="panel" onSubmit={submit}><h2>Find your order</h2><div className="field"><label htmlFor="order-id">Order ID</label><input id="order-id" value={id} onChange={event=>setId(event.target.value.toUpperCase())} placeholder="SLS-2026-XXXXXXXX" required minLength={8} autoCapitalize="characters"/></div>{error&&<p role="alert" className="form-error">{error}</p>}<button className="button button-dark" disabled={busy}>{busy?"Checking order…":"Check order status"}</button></form>
+    {order&&<section className="panel" style={{marginTop:18}} aria-live="polite"><div style={{display:"flex",justifyContent:"space-between",gap:15,alignItems:"start"}}><div><span className="eyebrow"><i/> ORDER {order.orderId}</span><h2 style={{marginTop:13,marginBottom:5}}>{statusLabels[order.status]}</h2><span style={{color:"#8193a0",fontSize:11}}>Updated {new Date(order.updatedAt).toLocaleString()}</span></div><span className={`status-pill ${order.status==="DELIVERED"?"green":order.status==="PENDING"?"orange":""}`}>{statusLabels[order.status]}</span></div><div style={{marginTop:18,color:"#718697",fontSize:11}}>Services: {order.items.map(item=>item.serviceName).join(", ")}</div>
+      {order.status==="REJECTED"||order.status==="CANCELLED"?<p className="form-error">This booking is {statusLabels[order.status].toLowerCase()}.</p>:order.status==="PENDING"?<p className="alert" style={{marginTop:18}}>Your request is waiting for the team to confirm it. We’ll update this page when its status changes.</p>:<div className="status-list">{orderStages.map((stage,index)=>{const currentIndex=orderStages.indexOf(order.status);const done=index<currentIndex;const current=index===currentIndex;const update=[...order.statusHistory].reverse().find(item=>item.status===stage);return <div className={`status-row ${done?"done":""} ${current?"current":""}`} key={stage}><span className="status-dot"><i/></span><span><strong>{statusLabels[stage]}</strong>{update&&<small>{new Date(update.createdAt).toLocaleString()}</small>}</span></div>})}</div>}
+    </section>}
+    </div><aside><div className="info-card"><h3>No live map, just real updates.</h3><p>Order progress is updated by the laundry team. You’ll see only the status and service details for the order ID you enter.</p></div><div className="panel"><h2>Where is my order ID?</h2><p style={{color:"#778b99",fontSize:12,lineHeight:1.7}}>Your order ID appears after you submit a booking and in your account history. It starts with SLS.</p></div></aside></div>;
+}

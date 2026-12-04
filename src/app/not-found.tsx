@@ -1,0 +1,2 @@
+import Link from "next/link";
+export default function NotFound(){return <section className="auth-wrap"><div className="auth-card"><span className="eyebrow"><i/> PAGE NOT FOUND</span><h1>This page wandered off.</h1><p>That link may have changed. Head back home or find the service you need.</p><div className="hero-actions"><Link className="button button-dark" href="/">Go home</Link><Link className="button button-outline" href="/services">Explore services</Link></div></div></section>}

@@ -1,0 +1,11 @@
+import type { Metadata } from "next";
+import { ContactForm } from "@/components/ContactForm";
+import { SectionHeading } from "@/components/SectionHeading";
+
+export const metadata: Metadata = { title: "Contact", description: "Contact Success Laundry Services with a question or request." };
+
+export default function ContactPage() {
+  const phone=process.env.NEXT_PUBLIC_BUSINESS_PHONE;const email=process.env.NEXT_PUBLIC_BUSINESS_EMAIL;const address=process.env.NEXT_PUBLIC_BUSINESS_ADDRESS;const whatsapp=process.env.NEXT_PUBLIC_WHATSAPP_NUMBER;
+  const mapUrl=address?`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`:null;
+  return <><section className="page-hero"><div className="container"><span className="eyebrow"><i /> WE’RE HERE TO HELP</span><h1>Let’s talk laundry.</h1><p>Have a question about a service or an order? Send us a note and our team will get back to you.</p></div></section><section className="section"><div className="container"><div className="contact-grid"><div><SectionHeading eyebrow="GET IN TOUCH" title="We’d love to hear from you." body="Reach us using the details configured by the Success Laundry team."/>{!phone&&!email&&!address&&!whatsapp&&<div className="alert">Set the business phone, WhatsApp, email and address in the project’s .env file. Restart the dev server to display them.</div>}<div className="contact-item"><strong>Phone</strong>{phone?<a href={`tel:${phone}`}>{phone}</a>:<span>Not configured yet</span>}</div><div className="contact-item"><strong>WhatsApp</strong>{whatsapp?<a href={`https://wa.me/${whatsapp.replace(/\D/g,"")}`} target="_blank" rel="noreferrer">Message us on WhatsApp ↗</a>:<span>Not configured yet</span>}</div><div className="contact-item"><strong>Email</strong>{email?<a href={`mailto:${email}`}>{email}</a>:<span>Not configured yet</span>}</div><div className="contact-item"><strong>Address</strong><span>{address??"Not configured yet"}</span></div><div className="map-placeholder"><span className="eyebrow"><i/> LOCATION</span>{mapUrl?<><p>{address}</p><a className="button button-outline" href={mapUrl} target="_blank" rel="noreferrer" style={{marginTop:14}}>Open map and directions ↗</a></>:<p>Add the business address in .env to show a map and directions link.</p>}</div></div><ContactForm/></div></div></section></>;
+}

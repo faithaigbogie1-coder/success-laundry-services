@@ -1,0 +1,23 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
+import { statusLabels } from "@/lib/orders";
+import { Role } from "@/generated/prisma/client";
+import { SignOutButton } from "@/components/SignOutButton";
+import { ReviewForm } from "@/components/ReviewForm";
+import { PayOrderButton } from "@/components/PayOrderButton";
+import { formatNaira } from "@/lib/money";
+
+export const metadata:Metadata={title:"Your account"};
+export default async function AccountPage({searchParams}:{searchParams:Promise<{payment?:string}>}){
+  const {payment}=await searchParams;
+  const session=await auth();if(!session?.user)redirect("/login");if(session.user.role===Role.ADMIN)redirect("/admin");if(session.user.role===Role.STAFF)redirect("/staff");
+  const bookings=await prisma.booking.findMany({where:{customerId:session.user.id},orderBy:{createdAt:"desc"},take:50,include:{items:{select:{serviceName:true,priceNaira:true,priceUnit:true,quantity:true,lineTotalNaira:true}},payments:{where:{status:"PENDING"},orderBy:{createdAt:"desc"},take:1,select:{id:true}} ,review:{select:{id:true,status:true}}}});
+  const paymentMessage=payment==="success"?"Paystack confirmed your payment.":payment==="review"?"Your payment was received and is being reviewed by the team.":payment==="failed"?"The payment did not complete. You can try again.":payment==="checking"?"We are checking the payment with Paystack. Refresh this page in a moment.":"";
+  return <><section className="page-hero"><div className="container" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:18}}><div><span className="eyebrow"><i/> YOUR CUSTOMER ACCOUNT</span><h1>Welcome, {session.user.name?.split(" ")[0]??"back"}.</h1><p>Keep your bookings and laundry updates together in one place.</p></div><SignOutButton/></div></section><section className="section"><div className="container"><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20}}><h2 style={{margin:0,color:"#102b46",fontFamily:"Georgia,serif",fontSize:30,fontWeight:500}}>Your orders</h2><Link href="/book" className="button button-dark">Book a pickup</Link></div>
+  {paymentMessage&&<p className={payment==="success"?"form-success":"alert"} role="status">{paymentMessage}</p>}
+  {bookings.length===0?<div className="empty-state"><strong>No orders just yet.</strong>When you place a booking, you’ll find it here. <div style={{marginTop:18}}><Link href="/book" className="button button-dark">Start your first booking</Link></div></div>:<div style={{display:"grid",gap:15}}>{bookings.map(booking=><article className="panel" key={booking.id}><div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:16,flexWrap:"wrap"}}><div><span className="eyebrow"><i/> {booking.orderId}</span><h3 style={{margin:"12px 0 7px",color:"#102b46",fontFamily:"Georgia,serif",fontSize:22,fontWeight:500}}>{statusLabels[booking.status]}</h3><p style={{margin:0,color:"#788c99",fontSize:11}}>Pickup {booking.pickupDate.toLocaleDateString()} at {booking.pickupTime}</p><p style={{margin:"9px 0 0",color:"#718798",fontSize:12}}>{booking.items.map(item=>item.serviceName).join(", ")}</p></div><Link href={`/track?order=${encodeURIComponent(booking.orderId)}`} className="button button-outline">Track order</Link></div><div className="panel" style={{marginTop:14,display:"flex",justifyContent:"space-between",alignItems:"center",gap:15,flexWrap:"wrap"}}><div><strong style={{color:"#102b46",fontSize:12}}>Payment: {booking.paymentStatus.toLowerCase().replaceAll("_"," ")}</strong>{booking.totalNaira!==null&&<p style={{margin:"5px 0 0",fontFamily:"Georgia,serif",fontSize:22,color:"#102b46"}}>{formatNaira(booking.totalNaira)}</p>}<div style={{marginTop:5,color:"#718798",fontSize:11}}>{booking.items.map(item=>`${item.serviceName}${item.quantity!==null?` · ${Number(item.quantity)} ${item.priceUnit??""} = ${formatNaira(item.lineTotalNaira??0)}`:" · waiting for measured quantity"}`).join(" | ")}</div></div>{(booking.paymentStatus==="UNPAID"||booking.paymentStatus==="PENDING")&&booking.totalNaira!==null&&<PayOrderButton orderId={booking.orderId} pending={booking.payments.length>0}/ >}{booking.paymentStatus==="REVIEW_REQUIRED"&&<span className="status-pill orange">Team review needed</span>}</div>{booking.status==="DELIVERED"&&!booking.review&&<ReviewForm orderId={booking.orderId}/ >}{booking.review&&<p className="alert" style={{marginBottom:0}}>Review status: {booking.review.status.toLowerCase().replaceAll("_"," ")}.</p>}</article>)}</div>}
+  </div></section></>;
+}

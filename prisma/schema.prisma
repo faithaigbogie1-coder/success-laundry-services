@@ -1,0 +1,181 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CUSTOMER
+  STAFF
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  BOOKING_CONFIRMED
+  PICKUP_SCHEDULED
+  LAUNDRY_RECEIVED
+  WASHING_IN_PROGRESS
+  DRYING_IN_PROGRESS
+  IRONING_AND_PACKAGING
+  READY_FOR_DELIVERY
+  OUT_FOR_DELIVERY
+  DELIVERED
+  REJECTED
+  CANCELLED
+}
+
+enum ReviewStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+}
+
+enum PaymentStatus {
+  NOT_READY
+  UNPAID
+  PENDING
+  PAID
+  REVIEW_REQUIRED
+}
+
+enum PaymentAttemptStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+model User {
+  id             String    @id @default(cuid())
+  name           String
+  email          String    @unique
+  phone          String?
+  passwordHash   String
+  role           Role      @default(CUSTOMER)
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  bookings       Booking[] @relation("CustomerBookings")
+  assignedOrders Booking[] @relation("StaffAssignments")
+  reviews        Review[]
+  statusUpdates  OrderStatusUpdate[]
+
+  @@index([role, active])
+}
+
+model Service {
+  id          String          @id @default(cuid())
+  name        String          @unique
+  slug        String          @unique
+  description String
+  priceNaira  Int?
+  priceUnit   String          @default("per order")
+  active      Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  items       BookingService[]
+}
+
+model Booking {
+  id             String               @id @default(cuid())
+  orderId        String               @unique
+  customerId     String
+  assignedStaffId String?
+  status         OrderStatus          @default(PENDING)
+  totalNaira     Int?
+  paymentStatus  PaymentStatus        @default(NOT_READY)
+  phone          String
+  email          String
+  pickupAddress String
+  pickupDate     DateTime
+  pickupTime     String
+  notes          String?
+  rejectionNote  String?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  customer       User                 @relation("CustomerBookings", fields: [customerId], references: [id], onDelete: Restrict)
+  assignedStaff  User?                @relation("StaffAssignments", fields: [assignedStaffId], references: [id], onDelete: SetNull)
+  items          BookingService[]
+  statusHistory  OrderStatusUpdate[]
+  payments       PaymentAttempt[]
+  review         Review?
+
+  @@index([customerId, createdAt])
+  @@index([status, createdAt])
+  @@index([assignedStaffId, status])
+}
+
+model BookingService {
+  id             String  @id @default(cuid())
+  bookingId      String
+  serviceId      String
+  serviceName    String
+  priceNaira     Int?
+  priceUnit      String?
+  quantity       Decimal? @db.Decimal(10, 3)
+  lineTotalNaira Int?
+  booking        Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  service        Service @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@unique([bookingId, serviceId])
+}
+
+model PaymentAttempt {
+  id                    String               @id @default(cuid())
+  bookingId             String
+  reference             String               @unique
+  amountKobo            Int
+  status                PaymentAttemptStatus @default(PENDING)
+  paystackTransactionId String?              @unique
+  checkoutUrl           String?
+  paidAt                DateTime?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+  booking               Booking              @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId, status, createdAt])
+}
+
+model OrderStatusUpdate {
+  id        String      @id @default(cuid())
+  bookingId String
+  actorId   String
+  status    OrderStatus
+  note      String?
+  createdAt DateTime    @default(now())
+  booking   Booking     @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  actor     User        @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId, createdAt])
+}
+
+model Review {
+  id        String       @id @default(cuid())
+  customerId String
+  bookingId String       @unique
+  rating    Int
+  content   String
+  status    ReviewStatus @default(PENDING_APPROVAL)
+  publicConsent Boolean  @default(false)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  customer  User         @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  booking   Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  phone     String?
+  message   String
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([readAt, createdAt])
+}
